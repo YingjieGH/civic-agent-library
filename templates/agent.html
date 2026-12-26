@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, example_tag, field_block with context %}
+{% block title %}{{ a.name }} · Civic Agent Library{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('index') }}">← Back to search</a></p>
+<article class="detail">
+  <div class="card-tags">{{ badge(a.status) }} {{ example_tag(a) }}</div>
+  <h1>{{ a.name }}</h1>
+  <p class="org">{{ a.organization }}{% if a.jurisdiction %} · {{ a.jurisdiction }}{% endif %}</p>
+  {% if a.is_example %}<p class="notice">This is a <strong>fictional example record</strong> included to demonstrate the library. It does not describe a real system.</p>{% endif %}
+  <p class="lede">{{ a.description }}</p>
+  <dl class="fields">
+    {% for key in ['source_url', 'license', 'category', 'risks', 'human_oversight', 'evidence'] %}{{ field_block(a, key) }}{% endfor %}
+    <div class="field"><dt>Last reviewed</dt><dd>{{ a.last_reviewed or '—' }}{% if a.reviewed_by %} by {{ a.reviewed_by }}{% endif %}</dd></div>
+  </dl>
+</article>
+{% endblock %}

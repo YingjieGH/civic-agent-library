@@ -1,0 +1,12 @@
+{% macro badge(status) -%}
+  <span class="badge badge-{{ status }}">{{ STATUS_LABELS[status] }}</span>
+{%- endmacro %}
+{% macro example_tag(a) -%}
+  {% if a.is_example %}<span class="badge badge-example" title="Fictional record for demonstration">Example data</span>{% endif %}
+{%- endmacro %}
+{% macro field_block(a, key) -%}
+  <div class="field">
+    <dt>{{ FIELD_LABELS[key] }}</dt>
+    <dd>{% if a[key] %}{% if key == 'source_url' %}<a href="{{ a[key] }}" rel="noopener noreferrer">{{ a[key] }}</a>{% else %}{{ a[key] }}{% endif %}{% else %}<span class="missing">Not provided</span>{% endif %}</dd>
+  </div>
+{%- endmacro %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Submit an agent · Civic Agent Library{% endblock %}
+{% block content %}
+<h1>Submit an agent</h1>
+<p class="lede">Know about an AI agent used by a government or public agency? Share it here.
+Your submission goes to the <strong>review queue</strong>. It will not appear in public search until a reviewer checks it.</p>
+<p class="muted">Only the name and source URL are required. A link alone is fine: reviewers fill in the rest.</p>
+
+<form class="form" method="post">
+  {% macro input(key, required=false, type='text', hint='') %}
+    <label for="{{ key }}">{{ FIELD_LABELS.get(key, 'Your name or email (optional)') }}{% if required %} <span class="req">*</span>{% endif %}</label>
+    {% if hint %}<p class="hint" id="{{ key }}-hint">{{ hint }}</p>{% endif %}
+    <input id="{{ key }}" name="{{ key }}" type="{{ type }}" value="{{ form[key] }}" {% if required %}required{% endif %} {% if hint %}aria-describedby="{{ key }}-hint"{% endif %}>
+  {% endmacro %}
+  {% macro area(key, hint='') %}
+    <label for="{{ key }}">{{ FIELD_LABELS[key] }}</label>
+    {% if hint %}<p class="hint" id="{{ key }}-hint">{{ hint }}</p>{% endif %}
+    <textarea id="{{ key }}" name="{{ key }}" rows="3" {% if hint %}aria-describedby="{{ key }}-hint"{% endif %}>{{ form[key] }}</textarea>
+  {% endmacro %}
+
+  <fieldset><legend>The basics</legend>
+    {{ input('name', required=true) }}
+    {{ input('source_url', required=true, type='url', hint='Where can a reviewer see it? A government page, GitHub repo, news article or report.') }}
+    {{ area('description') }}
+    <div class="two-col">
+      <div>{{ input('organization') }}</div>
+      <div>{{ input('jurisdiction', hint='e.g. City of San José, CA') }}</div>
+    </div>
+    <div class="two-col">
+      <div>{{ input('category', hint='e.g. Permitting, 311, Benefits') }}</div>
+      <div>{{ input('license', hint='e.g. MIT, Apache-2.0, proprietary, or leave blank') }}</div>
+    </div>
+  </fieldset>
+  <fieldset><legend>Trust and safety (optional)</legend>
+    {{ area('risks', hint='What could go wrong for residents or staff?') }}
+    {{ area('human_oversight', hint='How do people check or override what the agent does?') }}
+    {{ area('evidence', hint='Links to evaluations, audits, reports or news coverage.') }}
+  </fieldset>
+  {{ input('submitted_by') }}
+  <button type="submit">Send to review queue</button>
+</form>
+{% endblock %}

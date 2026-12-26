@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, example_tag with context %}
+{% block content %}
+<section class="hero">
+  <h1>Find AI agents used in the public sector</h1>
+  <p class="lede">Every listing has been checked by a human reviewer for its source, license, risks and human oversight.</p>
+  <form class="search" method="get" action="{{ url_for('index') }}" role="search">
+    <label class="sr-only" for="q">Search</label>
+    <input id="q" name="q" type="search" value="{{ q }}" placeholder="Try “permit”, “311”, “records”…">
+    <label class="sr-only" for="category">Category</label>
+    <select id="category" name="category">
+      <option value="">All categories</option>
+      {% for c in categories %}<option value="{{ c }}" {% if c == category %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+    <button type="submit">Search</button>
+  </form>
+</section>
+
+<p class="result-count">
+  {{ results|length }} verified agent{{ '' if results|length == 1 else 's' }}{% if q or category %} match{{ 'es' if results|length == 1 else '' }} your search{% endif %}.
+  <span class="muted">{{ counts.discovered + counts.submitted + counts.needs_review }} more waiting in the <a href="{{ url_for('review_queue') }}">review queue</a>.</span>
+</p>
+
+{% if results %}
+<ul class="cards">
+  {% for a in results %}
+  <li class="card">
+    <div class="card-tags">{{ example_tag(a) }} {% if a.category %}<span class="tag">{{ a.category }}</span>{% endif %}</div>
+    <h2><a href="{{ url_for('agent_detail', agent_id=a.id) }}">{{ a.name }}</a></h2>
+    <p class="org">{{ a.organization }}{% if a.jurisdiction %} · {{ a.jurisdiction }}{% endif %}</p>
+    <p>{{ a.description }}</p>
+    <dl class="mini">
+      <div><dt>License</dt><dd>{{ a.license }}</dd></div>
+      <div><dt>Last reviewed</dt><dd>{{ a.last_reviewed or '—' }}</dd></div>
+    </dl>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="empty">
+  <p>No verified agents match. Try fewer words, or <a href="{{ url_for('submit') }}">submit an agent</a> you know about.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, example_tag with context %}
+{% block title %}Review #{{ a.id }} · Civic Agent Library{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('review_queue') }}">← Back to queue</a></p>
+<div class="card-tags">{{ badge(a.status) }} {{ example_tag(a) }}</div>
+<h1>#{{ a.id }} {{ a.name }}</h1>
+<p class="muted">Came from: {{ a.origin.replace('_', ' ') }}{% if a.submitted_by %} · Submitted by {{ a.submitted_by }}{% endif %} · Last reviewed: {{ a.last_reviewed or 'never' }}{% if a.published %} · <a href="{{ url_for('agent_detail', agent_id=a.id) }}">View public page</a>{% endif %}</p>
+
+<div class="review-grid">
+  <section class="panel">
+    <h2>Change status</h2>
+    <form method="post" action="{{ url_for('review_set_status', agent_id=a.id) }}" class="form">
+      <label for="new_status">New status</label>
+      <select id="new_status" name="new_status">
+        {% for s in STATUSES %}<option value="{{ s }}" {% if s == a.status %}selected{% endif %}>{{ STATUS_LABELS[s] }}</option>{% endfor %}
+      </select>
+      <label for="reviewer">Your name <span class="req">*</span></label>
+      <input id="reviewer" name="reviewer" required>
+      <label for="note">Note (why?)</label>
+      <textarea id="note" name="note" rows="2"></textarea>
+      <button type="submit">Update status</button>
+      <p class="hint">To mark <strong>Verified</strong>, the record needs a license, risks, human oversight and evidence.</p>
+    </form>
+
+    <h2>History</h2>
+    <ol class="history">
+      {% for h in history|reverse %}
+      <li><span class="muted">{{ h.changed_at[:16].replace('T', ' ') }}</span><br>
+        {% if h.old_status and h.old_status != h.new_status %}{{ STATUS_LABELS[h.old_status] }} → {% endif %}<strong>{{ STATUS_LABELS[h.new_status] }}</strong>
+        by {{ h.changed_by }}{% if h.note %}: “{{ h.note }}”{% endif %}</li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <section class="panel">
+    <h2>Check and complete the details</h2>
+    <form method="post" action="{{ url_for('review_edit', agent_id=a.id) }}" class="form">
+      {% for key in ['name', 'source_url', 'description', 'organization', 'jurisdiction', 'category', 'license', 'risks', 'human_oversight', 'evidence'] %}
+        <label for="f-{{ key }}">{{ FIELD_LABELS[key] }}{% if key == 'source_url' and a.source_url %} · <a href="{{ a.source_url }}" rel="noopener noreferrer" target="_blank">open ↗</a>{% endif %}</label>
+        {% if key in ['description', 'risks', 'human_oversight', 'evidence'] %}
+          <textarea id="f-{{ key }}" name="{{ key }}" rows="3">{{ a[key] }}</textarea>
+        {% else %}
+          <input id="f-{{ key }}" name="{{ key }}" value="{{ a[key] }}">
+        {% endif %}
+      {% endfor %}
+      <label for="reviewer2">Your name <span class="req">*</span></label>
+      <input id="reviewer2" name="reviewer" required>
+      <button type="submit" class="secondary">Save details</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
