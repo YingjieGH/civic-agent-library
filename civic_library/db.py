@@ -40,7 +40,14 @@ EDITABLE_FIELDS = (
     "risks",
     "human_oversight",
     "evidence",
+    "deployment_stage",
 )
+
+# Columns added after the first version. connect() adds any that are missing,
+# so older database files keep working.
+MIGRATIONS = {
+    "deployment_stage": "ALTER TABLE agents ADD COLUMN deployment_stage TEXT NOT NULL DEFAULT ''",
+}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS agents (
@@ -55,6 +62,7 @@ CREATE TABLE IF NOT EXISTS agents (
     risks           TEXT    NOT NULL DEFAULT '',
     human_oversight TEXT    NOT NULL DEFAULT '',
     evidence        TEXT    NOT NULL DEFAULT '',
+    deployment_stage TEXT   NOT NULL DEFAULT '',  -- e.g. Pilot, Deployed, Retired
     status          TEXT    NOT NULL DEFAULT 'submitted'
                     CHECK (status IN ('discovered','submitted','needs_review','verified','archived')),
     origin          TEXT    NOT NULL DEFAULT 'web_form'
@@ -104,6 +112,11 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
+    have = {r["name"] for r in conn.execute("PRAGMA table_info(agents)")}
+    for column, sql in MIGRATIONS.items():
+        if column not in have:
+            conn.execute(sql)
+    conn.commit()
     return conn
 
 
@@ -205,6 +218,7 @@ def search_agents(
     *,
     statuses: tuple[str, ...] | list[str] = (PUBLIC_STATUS,),
     category: str = "",
+    origin: str = "",
     limit: int = 50,
 ) -> list[dict]:
     """Keyword search. By default only verified (published) records are searched."""
@@ -226,6 +240,9 @@ def search_agents(
     if category:
         sql += " AND category = ?"
         params.append(category)
+    if origin:
+        sql += " AND origin = ?"
+        params.append(origin)
 
     sql += " ORDER BY is_example ASC, name COLLATE NOCASE LIMIT ?"
     params.append(limit)

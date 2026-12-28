@@ -3,16 +3,33 @@
 {% block title %}Review queue · Civic Agent Library{% endblock %}
 {% block content %}
 <h1>Review queue</h1>
-<p class="notice">Prototype: this page has <strong>no login</strong>. The app only listens on this computer (127.0.0.1). Add sign-in before putting it online.</p>
+{% if login_required %}
+<form method="post" action="{{ url_for('logout') }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary" type="submit">Sign out</button></form>
+{% else %}
+<p class="notice">Prototype: no reviewer password is set, so anyone who can open this app can review. The app only listens on this computer (127.0.0.1). Set <code>REVIEW_PASSWORD</code> before sharing it (see README).</p>
+{% endif %}
 
 <nav class="tabs" aria-label="Filter by status">
   {% set total_queue = counts.discovered + counts.submitted + counts.needs_review %}
-  <a href="{{ url_for('review_queue', status='queue') }}" {% if status == 'queue' %}aria-current="page"{% endif %}>Needs action ({{ total_queue }})</a>
+  <a href="{{ url_for('review_queue', status='queue', q=q, origin=origin) }}" {% if status == 'queue' %}aria-current="page"{% endif %}>Needs action ({{ total_queue }})</a>
   {% for s in STATUSES %}
-    <a href="{{ url_for('review_queue', status=s) }}" {% if status == s %}aria-current="page"{% endif %}>{{ STATUS_LABELS[s] }} ({{ counts[s] }})</a>
+    <a href="{{ url_for('review_queue', status=s, q=q, origin=origin) }}" {% if status == s %}aria-current="page"{% endif %}>{{ STATUS_LABELS[s] }} ({{ counts[s] }})</a>
   {% endfor %}
-  <a href="{{ url_for('review_queue', status='all') }}" {% if status == 'all' %}aria-current="page"{% endif %}>All</a>
+  <a href="{{ url_for('review_queue', status='all', q=q, origin=origin) }}" {% if status == 'all' %}aria-current="page"{% endif %}>All</a>
 </nav>
+
+<form class="filters" method="get" action="{{ url_for('review_queue') }}" role="search">
+  <input type="hidden" name="status" value="{{ status }}">
+  <label class="sr-only" for="rq">Search the queue</label>
+  <input id="rq" name="q" type="search" value="{{ q }}" placeholder="Search names, agencies, descriptions…">
+  <label class="sr-only" for="ro">Came from</label>
+  <select id="ro" name="origin">
+    <option value="">Came from: anywhere</option>
+    {% for key, label in ORIGIN_LABELS.items() %}<option value="{{ key }}" {% if key == origin %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button type="submit">Filter</button>
+</form>
+<p class="muted">{{ records|length }} record{{ '' if records|length == 1 else 's' }} shown{% if records|length == 200 %} (first 200; narrow the search to see others){% endif %}.</p>
 
 {% if records %}
 <table class="table">
@@ -25,7 +42,7 @@
       <td>{{ a.id }}</td>
       <td><a href="{{ url_for('review_detail', agent_id=a.id) }}">{{ a.name }}</a> {{ example_tag(a) }}</td>
       <td>{{ badge(a.status) }}</td>
-      <td>{{ a.origin.replace('_', ' ') }}</td>
+      <td>{{ ORIGIN_LABELS[a.origin] }}{% if a.deployment_stage %}<br><span class="muted">{{ a.deployment_stage }}</span>{% endif %}</td>
       <td>{% if missing %}<span class="missing">{{ missing|join(', ') }}</span>{% else %}✓ complete{% endif %}</td>
       <td class="muted">{{ a.updated_at[:10] }}</td>
     </tr>

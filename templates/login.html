@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Reviewer sign-in · Civic Agent Library{% endblock %}
+{% block content %}
+<h1>Reviewer sign-in</h1>
+<p class="lede">The review queue is for reviewers only.</p>
+<form class="form" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label for="password">Reviewer password</label>
+  <input id="password" name="password" type="password" required autocomplete="current-password">
+  <button type="submit">Sign in</button>
+</form>
+{% endblock %}

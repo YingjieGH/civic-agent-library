@@ -7,6 +7,7 @@ Your submission goes to the <strong>review queue</strong>. It will not appear in
 <p class="muted">Only the name and source URL are required. A link alone is fine: reviewers fill in the rest.</p>
 
 <form class="form" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   {% macro input(key, required=false, type='text', hint='') %}
     <label for="{{ key }}">{{ FIELD_LABELS.get(key, 'Your name or email (optional)') }}{% if required %} <span class="req">*</span>{% endif %}</label>
     {% if hint %}<p class="hint" id="{{ key }}-hint">{{ hint }}</p>{% endif %}
@@ -30,6 +31,7 @@ Your submission goes to the <strong>review queue</strong>. It will not appear in
       <div>{{ input('category', hint='e.g. Permitting, 311, Benefits') }}</div>
       <div>{{ input('license', hint='e.g. MIT, Apache-2.0, proprietary, or leave blank') }}</div>
     </div>
+    {{ input('deployment_stage', hint='e.g. Idea, Pilot, Deployed, Retired') }}
   </fieldset>
   <fieldset><legend>Trust and safety (optional)</legend>
     {{ area('risks', hint='What could go wrong for residents or staff?') }}

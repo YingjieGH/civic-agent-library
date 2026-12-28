@@ -10,7 +10,7 @@
   {% if a.is_example %}<p class="notice">This is a <strong>fictional example record</strong> included to demonstrate the library. It does not describe a real system.</p>{% endif %}
   <p class="lede">{{ a.description }}</p>
   <dl class="fields">
-    {% for key in ['source_url', 'license', 'category', 'risks', 'human_oversight', 'evidence'] %}{{ field_block(a, key) }}{% endfor %}
+    {% for key in ['source_url', 'license', 'category', 'deployment_stage', 'risks', 'human_oversight', 'evidence'] %}{{ field_block(a, key) }}{% endfor %}
     <div class="field"><dt>Last reviewed</dt><dd>{{ a.last_reviewed or '—' }}{% if a.reviewed_by %} by {{ a.reviewed_by }}{% endif %}</dd></div>
   </dl>
 </article>

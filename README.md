@@ -46,7 +46,7 @@ Rules the code enforces (see `tests/test_library.py`):
 ### Record fields
 
 `name`, `description`, `organization`, `jurisdiction`, `category`, **`source_url`**, **`license`**,
-**`last_reviewed`**, **`risks`**, **`human_oversight`**, **`evidence`**, `status`, `origin`
+**`last_reviewed`**, **`risks`**, **`human_oversight`**, **`evidence`**, `deployment_stage`, `status`, `origin`
 (seed / web_form / mcp / collector), `is_example`, `submitted_by`, `reviewed_by`, `reviewer_notes`,
 `created_at`, `updated_at`.
 
@@ -103,8 +103,21 @@ Stop the app with **Ctrl+C**.
 | `/review` | Your submission is listed. Search on `/` doesn't show it. |
 | `/review/<id>` | Try to mark it Verified: it's refused until the trust fields are filled in. Fill them in, save, then verify. Now it appears in search. |
 
-> The review page has **no login**. The app only listens on your own computer (127.0.0.1).
-> Add sign-in before putting it on the internet.
+The review queue has a search box and a **Came from** filter (web form, MCP, collector/importer,
+example data), so large imports stay manageable.
+
+### Reviewer password (optional, recommended before sharing)
+
+By default the review pages have no password, which is fine while the app only listens on your
+own computer (127.0.0.1). To require one:
+
+```bash
+REVIEW_PASSWORD="choose-a-long-password" python app.py
+```
+
+Public pages (search, agent pages, submit form) stay open; `/review` asks for the password.
+Every form also carries a hidden security token, so other websites can't submit forms to your
+app on your behalf (CSRF protection).
 
 Start over with a fresh database: `python -m civic_library.seed --reset`
 
@@ -215,6 +228,105 @@ The tests check the review rules: examples are labeled, new records can't start 
 submissions stay out of search, verification needs complete fields and a reviewer, and the MCP
 server has no publish tool.
 
+## 6. Automatic collector (finds candidates, never publishes)
+
+The collector searches online sources for possible public-sector AI agents and adds
+them to the review queue as **discovered**. It cannot publish anything.
+
+```bash
+# Try it first without saving anything
+python -m civic_library.collector --source github --dry-run
+
+# Save results to the review queue as "discovered"
+python -m civic_library.collector --source github
+
+# Other sources: npm packages, or your own list of links (one URL per line)
+python -m civic_library.collector --source npm
+python -m civic_library.collector --source urls --urls-file my_links.txt --check-links
+```
+
+Useful options: `--query "your phrase"` (repeatable), `--per-query 20`, `--check-links`.
+GitHub allows 10 searches a minute without signing in, so the default 8 phrases take about a minute.
+
+Each run writes a report and a labeling sheet to `reports/`. To measure how reliable
+the collector is, open the `collector_labels_*.csv` sheet, write **yes / no / unsure** in
+the `human_label` column for each row, then run:
+
+```bash
+python -m civic_library.evaluate reports/collector_labels_<time>.csv
+```
+
+First test results: [docs/collector_findings.md](docs/collector_findings.md).
+Short version: only 2% of raw search results were real public-sector AI agents, which
+is why every collected record must go through human review.
+
+---
+
+## 7. Import official AI inventories (best source)
+
+Governments publish lists of the AI they use. These are far more reliable than searching code
+sites: in the first tests, **93% (federal) and 88% (NYC) of the importer's picks were real AI
+agents**, versus 2% of npm search results. Details: [docs/inventory_findings.md](docs/inventory_findings.md).
+
+**U.S. Federal AI Use Case Inventory (2025)**, about 3,600 use cases from federal agencies:
+
+```bash
+git clone --depth 1 https://github.com/ombegov/2025-Federal-Agency-AI-Use-Case-Inventory.git
+```
+```bash
+python -m civic_library.importer us-federal-2025 2025-Federal-Agency-AI-Use-Case-Inventory/Data/2025_individually_reported_AI_use_cases.csv --dry-run
+```
+
+Remove `--dry-run` to add the matches to the review queue as **discovered**. Useful options:
+
+| Option | What it does |
+|---|---|
+| `--stages Deployed,Pilot` | Which stages to include (default). Use `all` for every stage. |
+| `--limit 25` | Add at most 25 records (try a small batch first). |
+| `--include-weak` | Also add records that only say "uses an LLM" (about 2 in 5 are agents). |
+| `--all-ai` | Add every AI use case, not only agent-like ones. |
+| `--seed 7` | Draw a different random labeling sample. |
+
+**NYC Algorithmic Tools Report** (Local Law 35), about 130 tools used by city agencies:
+
+```bash
+curl -o nyc_algorithmic_tools.csv 'https://data.cityofnewyork.us/resource/jaw4-yuem.csv?$limit=50000'
+```
+```bash
+python -m civic_library.importer nyc-ll35 nyc_algorithmic_tools.csv --dry-run
+```
+
+It keeps only the newest report of each tool. In the first test, 14 of its 16 picks were real
+agents, including the MyCity Chatbot and the NYC311 AI Voice Pilot.
+
+**San José:** the city's website blocks automated downloads, so save its AI inventory table as a
+CSV from your browser and use the `generic` profile below.
+
+Imported records keep the agency's own words about risks, oversight and testing, marked
+**"Agency-reported"**, so reviewers can tell them apart from what they confirmed.
+
+**Any other register** (a city, state or country list exported as CSV): map its columns to ours.
+
+```bash
+python -m civic_library.importer generic city_register.csv --map name="System name" --map description=Purpose --map source_url=Link --map organization=Department --jurisdiction "City of Example"
+```
+
+Each run writes a report and a labeling sheet to `reports/`, like the collector. Check reliability
+with `python -m civic_library.evaluate reports/import_labels_<time>.csv`.
+
+---
+
+## 8. Shareable snapshot page
+
+`scripts/export_snapshot.py` turns the **verified** records into one self-contained web page
+(`docs/artifact/index.html`) that you can open in any browser or share. Nothing from the review
+queue is exported, only status counts.
+
+```bash
+python scripts/export_snapshot.py
+open docs/artifact/index.html
+```
+
 ---
 
 ## Project layout
@@ -224,8 +336,14 @@ app.py                    Web app (Flask)
 mcp_server.py             MCP server with the four tools
 civic_library/db.py       Database schema and all rules (shared)
 civic_library/seed.py     The five example records
+civic_library/collector.py  Automatic collector (GitHub, npm, URL lists)
+civic_library/importer.py   Importer for official AI inventories
+civic_library/evaluate.py   Reliability check from human labels
+reports/                  Collector reports and labeling sheets
 templates/, static/       Web pages and styles
+docs/                     Findings, screenshots and the snapshot page
 scripts/try_mcp_tools.py  Calls every MCP tool once
+scripts/export_snapshot.py  Builds the shareable page of verified agents
 tests/test_library.py     Automated tests
 data/civic_agents.db      Created on first run (not committed)
 ```
@@ -234,10 +352,11 @@ Settings (optional environment variables):
 
 - `CIVIC_DB_PATH` – use a different database file
 - `PORT` – web app port (default 8000)
-- `FLASK_SECRET_KEY` – set this to a random value if the app is ever shared
+- `REVIEW_PASSWORD` – require a password for the review pages
+- `FLASK_SECRET_KEY` – keeps reviewers signed in across restarts (otherwise a random key is made at each start)
 
 ## Not done yet
 
-- Automatic collector that adds `discovered` records, with a reliability report
-- Login for reviewers
-- Public hosting
+- Public hosting (the app is built to run on your own computer)
+- Separate accounts per reviewer (there is one shared reviewer password)
+- More inventory profiles (e.g. a city register) once we pick which ones matter most

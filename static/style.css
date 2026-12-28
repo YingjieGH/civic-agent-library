@@ -13,8 +13,8 @@ a { color: var(--brand); }
 .site-header { background: var(--brand); color: var(--brand-ink); }
 .header-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 14px; padding-bottom: 14px; }
 .brand { color: #fff; font-weight: 700; font-size: 1.15rem; text-decoration: none; }
-nav a { color: #dbe7f6; margin-left: 18px; text-decoration: none; }
-nav a[aria-current="page"], nav a:hover { color: #fff; text-decoration: underline; }
+.site-header nav a { color: #dbe7f6; margin-left: 18px; text-decoration: none; }
+.site-header nav a[aria-current="page"], .site-header nav a:hover { color: #fff; text-decoration: underline; }
 .site-footer { color: var(--muted); font-size: .85rem; padding-top: 32px; padding-bottom: 32px; }
 
 h1 { font-size: 1.8rem; line-height: 1.2; margin: 28px 0 8px; }
@@ -88,3 +88,9 @@ legend { font-weight: 700; padding: 0 6px; }
 .panel h2 { margin-top: 4px; }
 .panel h2 + .form { margin-bottom: 20px; }
 .history { padding-left: 18px; font-size: .9rem; display: grid; gap: 10px; }
+
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+.filters input { flex: 1 1 260px; width: auto; }
+.filters select { width: auto; }
+.inline { display: inline; }
+code { background: #eef2f7; padding: 1px 5px; border-radius: 4px; }

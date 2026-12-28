@@ -5,12 +5,16 @@
 <p><a href="{{ url_for('review_queue') }}">← Back to queue</a></p>
 <div class="card-tags">{{ badge(a.status) }} {{ example_tag(a) }}</div>
 <h1>#{{ a.id }} {{ a.name }}</h1>
-<p class="muted">Came from: {{ a.origin.replace('_', ' ') }}{% if a.submitted_by %} · Submitted by {{ a.submitted_by }}{% endif %} · Last reviewed: {{ a.last_reviewed or 'never' }}{% if a.published %} · <a href="{{ url_for('agent_detail', agent_id=a.id) }}">View public page</a>{% endif %}</p>
+<p class="muted">Came from: {{ ORIGIN_LABELS[a.origin] }}{% if a.submitted_by %} · Submitted by {{ a.submitted_by }}{% endif %} · Last reviewed: {{ a.last_reviewed or 'never' }}{% if a.published %} · <a href="{{ url_for('agent_detail', agent_id=a.id) }}">View public page</a>{% endif %}</p>
+
+{% if a.reviewer_notes %}<p class="notice"><strong>Notes:</strong> {{ a.reviewer_notes }}</p>{% endif %}
+{% if 'Agency-reported' in (a.risks ~ a.human_oversight ~ a.evidence) %}<p class="notice">Text starting with <strong>Agency-reported</strong> was copied from an official inventory. Check it and add your own findings before verifying.</p>{% endif %}
 
 <div class="review-grid">
   <section class="panel">
     <h2>Change status</h2>
     <form method="post" action="{{ url_for('review_set_status', agent_id=a.id) }}" class="form">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <label for="new_status">New status</label>
       <select id="new_status" name="new_status">
         {% for s in STATUSES %}<option value="{{ s }}" {% if s == a.status %}selected{% endif %}>{{ STATUS_LABELS[s] }}</option>{% endfor %}
@@ -36,7 +40,8 @@
   <section class="panel">
     <h2>Check and complete the details</h2>
     <form method="post" action="{{ url_for('review_edit', agent_id=a.id) }}" class="form">
-      {% for key in ['name', 'source_url', 'description', 'organization', 'jurisdiction', 'category', 'license', 'risks', 'human_oversight', 'evidence'] %}
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      {% for key in ['name', 'source_url', 'description', 'organization', 'jurisdiction', 'category', 'license', 'deployment_stage', 'risks', 'human_oversight', 'evidence'] %}
         <label for="f-{{ key }}">{{ FIELD_LABELS[key] }}{% if key == 'source_url' and a.source_url %} · <a href="{{ a.source_url }}" rel="noopener noreferrer" target="_blank">open ↗</a>{% endif %}</label>
         {% if key in ['description', 'risks', 'human_oversight', 'evidence'] %}
           <textarea id="f-{{ key }}" name="{{ key }}" rows="3">{{ a[key] }}</textarea>

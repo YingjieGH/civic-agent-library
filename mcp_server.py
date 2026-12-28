@@ -38,7 +38,7 @@ server = MCPServer(
 # Fields returned in search results (full records come from get_agent).
 SUMMARY_FIELDS = (
     "id", "name", "organization", "jurisdiction", "category", "description",
-    "source_url", "license", "last_reviewed", "status", "is_example",
+    "source_url", "license", "deployment_stage", "last_reviewed", "status", "is_example",
 )
 
 
@@ -115,6 +115,7 @@ def submit_agent(
     risks: str = "",
     human_oversight: str = "",
     evidence: str = "",
+    deployment_stage: str = "",
     submitted_by: str = "",
 ) -> dict[str, Any]:
     """Suggest a public-sector AI agent for the library.
@@ -134,13 +135,14 @@ def submit_agent(
         risks: Known risks for residents or staff.
         human_oversight: How people check or override the agent.
         evidence: Links or notes on evaluations, audits or reports.
+        deployment_stage: e.g. "Pilot", "Deployed", "Retired".
         submitted_by: Optional name of the person submitting.
     """
     data = {
         "name": name, "source_url": source_url, "description": description,
         "organization": organization, "jurisdiction": jurisdiction, "category": category,
         "license": license, "risks": risks, "human_oversight": human_oversight,
-        "evidence": evidence,
+        "evidence": evidence, "deployment_stage": deployment_stage,
     }
     conn = db.connect()
     try:

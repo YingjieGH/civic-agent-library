@@ -12,15 +12,24 @@ Pages
 
 from __future__ import annotations
 
+import hmac
 import os
+import secrets
 
-from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
 
 from civic_library import db
 from civic_library.seed import seed
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-only-not-secret")
+# Signs the session cookie. Without FLASK_SECRET_KEY a new random key is made at each start,
+# which just means reviewers sign in again after a restart.
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
+
+# Optional: set REVIEW_PASSWORD to require a password for the review pages.
+REVIEW_PASSWORD = os.environ.get("REVIEW_PASSWORD", "")
+ORIGIN_LABELS = {"seed": "Example data", "web_form": "Web form", "mcp": "MCP (AI assistant)",
+                 "collector": "Collector / importer"}
 
 STATUS_LABELS = {
     "discovered": "Discovered",
@@ -40,6 +49,7 @@ FIELD_LABELS = {
     "risks": "Risks",
     "human_oversight": "Human oversight",
     "evidence": "Evidence",
+    "deployment_stage": "Deployment stage",
 }
 
 
@@ -56,9 +66,49 @@ def close_db(_exc):
         conn.close()
 
 
+def csrf_token() -> str:
+    """A random value tied to this browser session; every form must send it back."""
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_urlsafe(32)
+    return session["csrf"]
+
+
+@app.before_request
+def protect():
+    # 1. Forms must come from our own pages (blocks cross-site form posts).
+    if request.method == "POST":
+        sent = request.form.get("csrf", "")
+        if not sent or not hmac.compare_digest(sent, session.get("csrf", "")):
+            abort(400, "This form has expired. Go back, reload the page and try again.")
+    # 2. Review pages need the reviewer password, if one is set.
+    if REVIEW_PASSWORD and (request.endpoint or "").startswith("review") and not session.get("reviewer"):
+        return redirect(url_for("login", next=request.path))
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if not REVIEW_PASSWORD:
+        return redirect(url_for("review_queue"))
+    if request.method == "POST":
+        if hmac.compare_digest(request.form.get("password", ""), REVIEW_PASSWORD):
+            session["reviewer"] = True
+            nxt = request.args.get("next", "")
+            return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("review_queue"))
+        flash("Wrong password.", "error")
+    return render_template("login.html")
+
+
+@app.post("/logout")
+def logout():
+    session.pop("reviewer", None)
+    return redirect(url_for("index"))
+
+
 @app.context_processor
 def inject_globals():
-    return {"STATUS_LABELS": STATUS_LABELS, "FIELD_LABELS": FIELD_LABELS, "STATUSES": db.STATUSES}
+    return {"STATUS_LABELS": STATUS_LABELS, "FIELD_LABELS": FIELD_LABELS, "STATUSES": db.STATUSES,
+            "ORIGIN_LABELS": ORIGIN_LABELS, "csrf_token": csrf_token,
+            "login_required": bool(REVIEW_PASSWORD), "signed_in": bool(session.get("reviewer"))}
 
 
 # --------------------------------------------------------------------------- #
@@ -123,10 +173,13 @@ def review_queue():
         statuses = (status,)
     else:
         statuses = db.STATUSES
-    records = db.search_agents(conn, request.args.get("q", ""), statuses=statuses, limit=200)
+    origin = request.args.get("origin", "")
+    origin = origin if origin in db.ORIGINS else ""
+    q = request.args.get("q", "")
+    records = db.search_agents(conn, q, statuses=statuses, origin=origin, limit=200)
     return render_template(
         "review.html", records=records, status=status, counts=db.status_counts(conn),
-        q=request.args.get("q", ""),
+        q=q, origin=origin,
     )
 
 
